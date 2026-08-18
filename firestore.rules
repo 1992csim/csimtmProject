@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /machines/{machineId} {
+      // 1. Read: Public access so anyone can scan QR and view public details
+      allow read, get, list: if true;
+
+      // 2. Create: Anyone can create a guest machine (with no ownerId). If ownerId is provided, requester must be authenticated as that owner.
+      allow create: if !("ownerId" in request.resource.data) || 
+        (request.auth != null && request.resource.data.ownerId == request.auth.uid);
+
+      // 3. Update/Delete: Anyone can update/delete a guest machine (with no ownerId). If ownerId exists, only the authenticated owner can update/delete.
+      allow update, delete: if !("ownerId" in resource.data) || 
+        (request.auth != null && resource.data.ownerId == request.auth.uid);
+    }
+  }
+}
